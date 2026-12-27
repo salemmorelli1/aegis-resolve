@@ -1,0 +1,77 @@
+name: Verify Aegis Resolve
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install packaged application
+        run: python -m pip install ".[dev]"
+      - name: Check formatting, types and tests
+        run: |
+          ruff check src tests scripts
+          ruff format --check src tests scripts
+          mypy src
+          python -m pytest -q
+      - name: Run full held-out benchmark
+        run: |
+          aegis-benchmark > /tmp/benchmark.json
+          cat /tmp/benchmark.json
+          python scripts/check_benchmark.py /tmp/benchmark.json
+
+  browser:
+    name: Chromium workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[ui]"
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/browser_smoke.py
+
+  container:
+    name: Container health and assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, launch and test the non-root API
+        run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 90
+          test "$(docker compose exec -T review id -u)" = "10001"
+          curl --fail --silent --show-error http://127.0.0.1:8000/healthz
+          curl --fail --silent --show-error http://127.0.0.1:8000/assets/app.js -o /dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8000/triage/queue | python -c 'import json,sys; assert json.load(sys.stdin)'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down --volumes

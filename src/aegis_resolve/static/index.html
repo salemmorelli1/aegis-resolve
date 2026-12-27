@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aegis Resolve · Catalog review</title>
+    <meta
+      name="description"
+      content="Explore explainable record linkage across five synthetic fire equipment catalogs."
+    />
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell bar">
+        <a href="/" class="brand"
+          ><img src="/assets/mark.svg" width="32" height="32" alt="" />Aegis
+          <span>Resolve</span></a
+        >
+        <nav aria-label="Workspace">
+          <button data-tab="review" aria-current="page">
+            Review queue <b id="count"></b>
+          </button>
+          <button data-tab="catalog">Catalog</button>
+          <button data-tab="log">Decision log</button>
+        </nav>
+        <div class="tools">
+          <span class="tag">Synthetic data</span
+          ><button id="new">New demo</button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="heading">
+        <div>
+          <div class="eyebrow">
+            Fire equipment &nbsp; / &nbsp; Catalog reconciliation
+          </div>
+          <h1 id="title">Compare records</h1>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <section id="screen" aria-label="Reconciliation">
+        Loading catalog…
+      </section>
+      <footer>
+        <span id="model"></span
+        ><a href="/docs" target="_blank" rel="noopener">API reference ↗</a>
+      </footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form id="form">
+        <h2 id="dialog-title"></h2>
+        <div id="formbody"></div>
+        <div class="actions">
+          <button type="button" id="cancel">Cancel</button
+          ><button type="submit" class="primary" id="submit">
+            Save decision
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
