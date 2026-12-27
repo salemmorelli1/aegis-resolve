@@ -1,10 +1,14 @@
 # Aegis Resolve
 
+**[Open the live demo](https://salemmorelli1.github.io/aegis-resolve/)** · [Walkthrough](docs/reviewer-guide.md) · [Run locally](#run-the-demo) · [Architecture](docs/ADR-001-catalog.md) · [Model](docs/ADR-002-linkage.md) · [Benchmark JSON](docs/benchmark.json)
+
 **Which catalog rows describe the same part?** A stockroom reviewer has five exports, inconsistent part numbers and a choice to make. Merging two different variants hides a stock discrepancy. Keeping duplicate rows inflates the catalog.
 
-Aegis Resolve builds a proposed catalog, shows the evidence behind each match and lets a reviewer accept or reject uncertain pairs. The workbench runs locally with fictional fire equipment data. No accounts, cloud database or external source feeds are required.
+Aegis Resolve shows the evidence behind each match and lets a reviewer accept or reject uncertain pairs. Each decision refits the model and rebuilds the groups. All five fire equipment catalogs are fictional.
 
-[Run the demo](#run-the-demo) · [Walkthrough](docs/reviewer-guide.md) · [Architecture](docs/ADR-001-catalog.md) · [Model](docs/ADR-002-linkage.md) · [Benchmark JSON](docs/benchmark.json)
+Start with the [first decision](#try-the-first-decision). The live demo runs in your browser without an account or installation. **New demo** offers three sample datasets. **Benchmarks** shows the separate held-out experiment described below.
+
+Reviews stay in the current browser tab and normally survive a refresh. Use **Decision log → Export JSON** before closing the tab or starting a new demo. For custom scenarios, a persistent SQLite history and the FastAPI endpoints, run the Python version locally.
 
 ## Run the demo
 
@@ -32,9 +36,11 @@ Open [the workbench](http://127.0.0.1:8000/) or [the interactive API](http://127
 3. Select **Link graph**. Click a supporting row to inspect its original values and the links that put it in the group.
 4. Choose **Confirm match** or **Keep separate** and record a short note. The model refits and the graph rebuilds. Open **Decision log** to compare the original evidence, model versions and group counts. Export JSON to keep a copy.
 
-The [reviewer guide](docs/reviewer-guide.md) includes the answer key for this example and an API exercise. A new demo leaves earlier runs in SQLite.
+The [reviewer guide](docs/reviewer-guide.md) includes the answer key for this example and a local API exercise.
 
 ## How the pieces fit
+
+The diagram shows the local Python application. For GitHub Pages, the [build script](scripts/build_pages.py) exports synthetic records, candidate pairs and comparison grades. The [browser implementation](pages/engine.js) fits the model and rebuilds the constrained groups in JavaScript. It runs entirely within the tab. The published files exclude the SQLite database and the simulator's answer key.
 
 ```mermaid
 flowchart TD
@@ -90,8 +96,22 @@ python scripts/check_benchmark.py benchmark-local.json
 
 For a browser test, install `python -m pip install -e ".[ui]"`, then run `python -m playwright install chromium` and `python scripts/browser_smoke.py`. It starts a separate in-memory server and checks desktop and phone layouts. The [CI workflow](.github/workflows/ci.yml) also exercises the packaged app and Docker Compose.
 
+### GitHub Pages
+
+After installing the browser test dependencies, build and verify the static version with these commands.
+
+```bash
+python scripts/build_pages.py
+python scripts/pages_smoke.py
+python -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Open the [static preview](http://127.0.0.1:8080/aegis-resolve/) and press Ctrl+C in the terminal when finished. The test compares review order, evidence, scores, edges and groups with Python for each preset before and after reviews. It also checks tab isolation and verifies that decisions generate no network requests.
+
+[GitHub Actions](https://github.com/salemmorelli1/aegis-resolve/actions/workflows/ci.yml) publishes only the tested `dist/aegis-resolve/` artifact from `main` after the Python, browser and container checks pass. A final job checks the deployed commit and repeats the review workflow against the public URL at desktop and mobile widths.
+
 ## Scope and limitations
 
-This is a local, single-workshop portfolio demo. All sizes, part names and source rows are fictional. A match represents catalog identity only. It provides no guidance on physical fit or suitability for service.
+This portfolio demo supports one reviewer per browser tab on Pages or a single local workshop with SQLite. All sizes, part names and source rows are fictional. A match represents catalog identity only. It provides no guidance on physical fit or suitability for service.
 
 The generator assumes each product appears once in every source. The grouping rules depend on that assumption. The API has no user authentication, the log records self-reported reviewer names, and anyone with database administration access can change the file. Keep the service on localhost and use synthetic notes. A real catalog deployment would first need measured source error rates, a process for reversing reviews, authenticated access and separate validation.

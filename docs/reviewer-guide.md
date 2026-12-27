@@ -1,10 +1,10 @@
 # Review a catalog pair
 
-Start [the app](../README.md#run-the-demo) and open [the workbench](http://127.0.0.1:8000/). Use fictional notes. The application stores them in the local database.
+Open the [live demo](https://salemmorelli1.github.io/aegis-resolve/) and use fictional notes. The browser keeps your reviews in this tab. Export the decision log before closing the tab or starting another demo. The [local version](../README.md#run-the-demo) stores reviews in SQLite and also offers the API exercise below.
 
 ## Five-minute walkthrough
 
-1. Choose **New demo** and set the product count to 60, noise to 30 and seed to 25. This scenario has 300 records, 1,008 candidate pairs, 71 groups and 26 pending decisions.
+1. Choose **New demo** and select **Standard**. In the local version, use 60 products, 30% noise and seed 25. This scenario has 300 records, 1,008 candidate pairs, 71 groups and 26 pending decisions.
 2. Compare the hose clamp records `R424270` and `R796685`. One shows `KI-71739-B` and one shows `KI-71739-A`. The series field reads `Clff` in one catalog and `Cliff` in the other. The model gives about a 61.8% chance of a match.
 3. Expand **Why this pair?** and inspect **Link graph**. Select the rows in the larger group. Material and known dimensions support the match. A conflicting letter can also indicate a genuine variant. Use **Next pair** if the available evidence is insufficient.
 4. For a guided exercise, confirm the first pair with the note “Known examples agree on size and material. Treat the suffix as a transcription error.” The two rows came from the same fictional product. The application never uses that answer key to populate its review screen.

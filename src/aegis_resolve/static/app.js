@@ -1,4 +1,5 @@
 "use strict";
+const pages = document.documentElement.dataset.pages === "true";
 const $ = (selector) => document.querySelector(selector);
 const icon = (d) =>
   `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -46,6 +47,11 @@ let ws,
 let membership = new Map();
 
 async function api(path, payload) {
+  if (pages) {
+    if (!window.aegisDemo)
+      throw Error("The demo could not load. Refresh the page.");
+    return window.aegisDemo.request(path, payload);
+  }
   const response = await fetch(
     path,
     payload
@@ -98,13 +104,24 @@ function render() {
     review: "Compare records",
     catalog: "Resolved catalog",
     log: "Decision log",
+    bench: "Benchmark results",
   }[tab];
-  $("#stats").innerHTML = Object.entries({
-    "Source rows": Object.keys(ws.rows).length,
-    Candidates: ws.model.candidates,
-    Groups: ws.parts.length,
-    Reviewed: ws.revision,
-  })
+  const report = pages && tab === "bench" ? window.aegisDemo.benchmark : null;
+  $("#stats").innerHTML = Object.entries(
+    report
+      ? {
+          Products: report.products_per_catalog,
+          Rows: report.rows_per_catalog,
+          "True pairs": report.before.true_pairs,
+          Reviews: report.reviewed,
+        }
+      : {
+          "Source rows": Object.keys(ws.rows).length,
+          Candidates: ws.model.candidates,
+          Groups: ws.parts.length,
+          Reviewed: ws.revision,
+        },
+  )
     .map(
       ([k, v]) =>
         `<div class="stat"><span>${k}</span><b>${v.toLocaleString()}</b></div>`,
@@ -112,6 +129,18 @@ function render() {
     .join("");
   $("#model").textContent =
     `${ws.model.version}  ·  ${ws.model.iterations} EM steps${ws.model.converged ? "" : " (limit reached)"}  ·  Seed ${ws.scenario.seed}  ·  ${Math.round(100 * ws.scenario.noise)}% noise`;
+  if (report) {
+    $("#screen").innerHTML = window.aegisDemo.benchmarkView();
+    $("#model").textContent =
+      "Training seed " +
+      report.train_seed +
+      " · Test seed " +
+      report.test_seed +
+      " · " +
+      Math.round(report.noise * 100) +
+      "% noise";
+    return;
+  }
   if (tab === "log") {
     $("#screen").innerHTML = historyView();
     return;
@@ -280,12 +309,14 @@ function openDialog(kind) {
       : "Keep these records separate?";
   $("#submit").textContent = reset ? "Start demo" : "Save decision";
   $("#formbody").innerHTML = reset
-    ? `<p>This creates a new synthetic catalog. Export your current decision log first if you want to keep it handy.</p>
+    ? pages
+      ? window.aegisDemo.resetForm()
+      : `<p>This creates a new synthetic catalog. Export your current decision log first if you want to keep it handy.</p>
  <label>Products (10–150)<input name="products" type="number" required min="10" max="150" value="${ws.scenario.products}"></label>
  <label>Noise rate (%)<input name="noise" type="number" required min="0" max="75" step="any" value="${Math.round(ws.scenario.noise * 100)}"></label>
  <label>Random seed<input name="seed" type="number" min="0" max="2147483647" required value="${ws.scenario.seed}"></label>`
     : `<p>${selected} · ${yes ? "These two records will stay in the same group." : "These two records cannot be grouped, even through a third row."} Saving recalculates all probabilities. Decisions are final in this demo.</p>
- <label>Review note<textarea autofocus required name="reason" placeholder="What evidence supports your decision?" minlength="4" maxlength="320" rows="4"></textarea></label><small>Use 4–320 characters. Enter only fictional details.</small>`;
+ <label>Review note<textarea autofocus required name="reason" placeholder="What evidence supports your decision?" minlength="4" maxlength="320" rows="4"></textarea></label><small>Use 4–320 characters. Enter only fictional details.${pages ? " Your note stays in this tab." : ""}</small>`;
   $("#dialog").showModal();
 }
 
@@ -294,13 +325,15 @@ $("#form").onsubmit = async (event) => {
   const form = new FormData(event.currentTarget);
   const reset = action === "reset";
   const body = reset
-    ? {
-        scenario: {
-          seed: Number(form.get("seed")),
-          noise: Number(form.get("noise")) / 100,
-          products: Number(form.get("products")),
-        },
-      }
+    ? pages
+      ? { preset: Number(form.get("preset")) }
+      : {
+          scenario: {
+            seed: Number(form.get("seed")),
+            noise: Number(form.get("noise")) / 100,
+            products: Number(form.get("products")),
+          },
+        }
     : { decision: action, reason: String(form.get("reason")).trim() };
   if (!reset && body.reason.length < 4) {
     const box = $("textarea");

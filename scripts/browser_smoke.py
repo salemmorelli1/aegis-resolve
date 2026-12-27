@@ -33,13 +33,13 @@ def server_url() -> Iterator[str]:
             thread.join(timeout=10)
 
 
-def main() -> None:
-    with server_url() as url, sync_playwright() as p:
+def exercise(url: str, *, pages: bool = False) -> None:
+    with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("AEGIS_CHROMIUM"))
         errors: list[str] = []
         for width in (1440, 390):
             page = browser.new_page(viewport={"width": width, "height": 930})
-            page.set_default_timeout(6000)
+            page.set_default_timeout(15000 if pages else 6000)
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
             expect(page.locator(".item").first).to_be_visible()
@@ -74,6 +74,11 @@ def main() -> None:
                 page.locator("#export").click()
             entries = json.loads(download.value.path().read_text(encoding="utf-8"))["events"]
             assert [e["decision"] for e in entries] == ["CONFIRM", "REJECT"]
+            if pages:
+                page.locator("[data-tab=bench]").click()
+                expect(page.locator(".results")).to_contain_text("94.57%")
+                expect(page.locator(".results")).to_contain_text("0.079173")
+                assert page.evaluate("document.documentElement.scrollWidth") <= width
             page.locator("#new").click()
             page.locator("#submit").click()
             expect(page.locator("#notice")).to_contain_text("New catalog ready")
@@ -85,4 +90,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with server_url() as url:
+        exercise(url)
